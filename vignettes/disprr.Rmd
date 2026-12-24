@@ -79,9 +79,9 @@ The full set of divisor methods is:
 |:--------------|:------------------------|:----------------------------|
 | `"dh"`        | D'Hondt                 | 1, 2, 3, 4, ...             |
 | `"sl"`        | Sainte-Laguë | 1, 3, 5, 7, ...             |
-| `"msl"`       | Modified Sainte-Laguë | 1.4, 3, 5, 7, ...           |
+| `"msl"`       | Modified Sainte-Laguë (1.4) | 1.4, 3, 5, 7, ...           |
 | `"danish"`    | Danish                  | 1, 4, 7, 10, ...            |
-| `"hsl"`       | Hungarian Sainte-Laguë | 1.5, 3, 5, 7, ...           |
+| `"hsl"`       | Modified Sainte-Laguë (1.5) | 1.5, 3, 5, 7, ...           |
 | `"imperiali"` | Imperiali (divisor)     | 1, 1.5, 2, 2.5, ...         |
 | `"hh"`        | Huntington-Hill         | 0, $\sqrt{2}$, $\sqrt{6}$, ... |
 | `"wb"`        | Webster                 | 0.5, 1.5, 2.5, ...          |
@@ -109,15 +109,17 @@ So D'Hondt = Jefferson = Hagenbach-Bischoff, and Sainte-Laguë = Webster.
 Two methods -- Huntington-Hill and Adams -- have a first divisor of `0`. Every
 party with positive votes therefore has an infinite first quotient, which
 guarantees it at least one seat whenever there are at least as many seats as
-parties. Huntington-Hill (the "method of equal proportions") is the method
-used to apportion seats in the U.S. House of Representatives, adopted in the
-1941 Apportionment Act.
+parties. Huntington-Hill, also called the method of equal proportions, is used
+to apportion seats among the states in the U.S. House of Representatives.
+Congress adopted it in 1941
+([U.S. Census Bureau](https://www.census.gov/topics/public-sector/congressional-apportionment/about/computing.html)).
 
 ### The Hamilton-Hare largest-remainder method
 
 `LR_Hamilton()` is the quota-based alternative. It gives each party the whole
 number of quotas it earns, then hands the leftover seats to the parties with
-the largest fractional remainders:
+the largest fractional remainders. Equal remainders go to the party with more
+votes:
 
 ```{r hamilton}
 LR_Hamilton(parties = parties, votes = votes, seats = 10)
@@ -178,18 +180,24 @@ Key arguments:
   `"lnorm"` (log-normal), `"exp"` (exponential)) draw each party's vote
   count independently. **Compositional distributions** draw a vector of
   vote shares on the simplex and scale it by `votes_per_district`:
-  `"dirichlet"` is an asymmetric Dirichlet calibrated via the
-  Taagepera-Allik rule -- a realistic party-system prior, following
-  Cohen & Hanretty (2024); `"uniform_simplex"` is the symmetric
-  Dirichlet(1, ..., 1), the Pukelsheim benchmark in which every vector
-  of vote shares is equally likely.
+  `"dirichlet"` is an asymmetric Dirichlet with the Taagepera-Allik rule as
+  its mean vector, as in Cohen & Hanretty (2024); `"uniform_simplex"` is the
+  symmetric Dirichlet(1, ..., 1), in which every vector of vote shares is
+  equally likely, the assumption of Schuster et al. (2003).
 - `np`, `nd`, `ne` -- number of parties, districts, and elections.
 - `TS` -- total seats; `formula` -- the apportionment method;
   `formula_dist` -- the method used to share `TS` seats among districts.
 - `phi`, `votes_per_district` -- precision and total electorate for the
   Dirichlet distributions.
+- `ordered` -- `TRUE` (default) sorts the votes in every district, so the same
+  party is the largest one everywhere. With `FALSE` the ranking of parties can
+  differ between districts.
 - `threshold`, `threshold_country` -- district- and country-level
-  vote-share thresholds.
+  vote-share thresholds. A country-level threshold above 0 replaces the
+  district-level one.
+
+Simulated parties are called `P01`, `P02`, and so on. `P01` is the largest
+party when the votes are sorted.
 
 A quick look at the Taagepera-Allik mean vector for a 5-party system:
 
@@ -197,8 +205,14 @@ A quick look at the Taagepera-Allik mean vector for a 5-party system:
 taagepera_allik(5)
 ```
 
-A Dirichlet draw with that mean and precision `phi = 30` is then a noisy
-realisation of the same structure:
+Taagepera and Allik proposed this formula for seat shares. Here it gives the
+starting point for vote shares, which is a modelling choice. The simulated
+averages are not exactly these values: votes are sorted by size in every
+district by default, so the largest party's average share is somewhat higher
+and the smallest party's somewhat lower. With `ordered = FALSE` they are not
+sorted.
+
+Fifty elections from this model, with precision `phi = 30`:
 
 ```{r dirichlet-example}
 disp_dir <- simulate_E(
@@ -213,11 +227,66 @@ head(disp_dir$Disproportionality_per_elec)
 Note that the log-normal parameters (`mean`, `sd`, `max`) are not needed
 here -- the Dirichlet models only require `phi` and `votes_per_district`.
 
-## 3. Disproportionality across district magnitude
+## 3. Which parties gain seats?
 
-District magnitude (the number of seats per district) is the single strongest
-driver of disproportionality. `simulate_Disp()` sweeps a range of seat totals
-and records per-party seat excess at each one.
+A party has a seat bonus when its seat share is larger than its vote share.
+Take 200 simulated elections with 5 parties and 20 seats, once under D'Hondt
+and once under Sainte-Laguë. The votes are the same in both runs, because the
+seed is the same:
+
+```{r seat-bonus}
+run <- function(formula) {
+  simulate_E(seed = 1, dist = "uniform_simplex", np = 5, nd = 1, ne = 200,
+             TS = 20, formula = formula)
+}
+dh <- run("dh")
+sl <- run("sl")
+seat_bonus(dh)
+```
+
+`plot_seat_bonus()` draws these numbers. The point is a party's average bonus.
+The bar covers 8 of 10 simulated elections:
+
+```{r plot-seat-bonus}
+plot_seat_bonus("D'Hondt" = dh, "Sainte-Laguë" = sl)
+```
+
+The average difference between seats won and the exact proportional share of
+seats is called seat bias. Schuster et al. (2003) give formulas for it, for one
+district without a threshold and with every combination of vote shares equally
+likely. `seat_bias_theory()` returns them, in seats:
+
+```{r seat-bias-theory}
+simulated <- tapply(dh$Seat_Excess$SE1_i, dh$Seat_Excess$PartyID, mean)
+data.frame(seat_bias_theory(5, method = "dh"),
+           Simulated = round(as.numeric(simulated), 3))
+```
+
+The two columns are close but not equal. The formula leaves out small terms,
+and 200 elections give only an estimate.
+
+### From votes to seats in one district
+
+A small change in votes can win or lose a seat, or change nothing.
+`plot_seat_staircase()` moves one party's vote share from 0 to 1 in a single
+district. The other parties share the remaining votes in their original
+proportions:
+
+```{r staircase}
+district <- c(A = 48000, B = 31000, C = 21000)
+plot_seat_staircase(district, seats = 5, parties = names(district),
+                    party = "C", method = c("dh", "sl"))
+```
+
+Where a step lies above the grey dashed line, party C gets more than its exact share
+of the seats. `seat_staircase()` returns the numbers behind the plot.
+
+## 4. Disproportionality across district magnitude
+
+District magnitude is the number of seats per district. `simulate_Disp()`
+repeats the simulation for a range of seat totals and records each party's
+seat excess. With one district, as here, district magnitude equals the seat
+total.
 
 ```{r simulate-disp}
 bias <- simulate_Disp(
@@ -237,10 +306,11 @@ disp_plots <- plot_Disp(bias)
 disp_plots[[2]]
 ```
 
-As district magnitude rises (lighter boxes), the boxes move toward zero: more
-seats per district means a fairer translation of votes into seats.
+In this simulation the boxes move closer to zero as district magnitude rises
+(lighter boxes): with more seats per district, seat shares are closer to vote
+shares.
 
-## 4. Comparing apportionment methods
+## 5. Comparing apportionment methods
 
 `Disp2()` runs the same sweep for several methods at once and collects the
 aggregate indexes. It optionally fits an exponential decay model
@@ -263,17 +333,19 @@ gg <- plot_Disp2(comparison, methods = c("DH", "SL", "H", "HH"))
 gg$plot_GHI
 ```
 
-The Gallagher index falls steeply as district magnitude grows, and the four
-methods converge: at large magnitudes the choice of formula barely matters.
+In this simulation the Gallagher index is lower at 15 seats than at 3 seats
+for all four methods, and the differences between the methods are smaller.
+Huntington-Hill behaves differently at very low magnitudes: it gives every
+party a first seat before any party gets a second one.
 
-## 5. The disproportionality indexes
+## 6. The disproportionality indexes
 
 For party $i$ with vote share $v_i$ and seat share $s_i$, `disprr` reports
 four aggregate indexes per election.
 
-The **Gallagher index** (least-squares index) takes the root of the mean
-squared deviation, so a few large deviations weigh more heavily than many
-small ones:
+The **Gallagher index** (least-squares index) is the square root of half the
+sum of squared deviations, so a few large deviations weigh more heavily than
+many small ones:
 
 $$
 \mathrm{GHI} = \sqrt{\tfrac{1}{2} \sum_i (s_i - v_i)^2}
@@ -306,17 +378,17 @@ All four are computed from full-precision vote and seat shares. They are on a
 
 ## Where to go next
 
+- `?disprr` -- overview of the package.
 - `?divisorMethods`, `?LR_Hamilton` -- apportionment, with worked examples.
 - `?simulate_E`, `?simulate_Disp`, `?Disp2` -- the simulation engine.
 - `?plot_Disp`, `?plot_Disp2` -- the diagnostic plots.
+- `?seat_bonus`, `?seat_staircase`, `?seat_bias_theory` -- seat bias by party.
+- `citation("disprr")` -- how to cite the package.
 
 ## References
 
-Balinski, M. L., & Young, H. P. (2001). *Fair Representation: Meeting the
-Ideal of One Man, One Vote* (2nd ed.). Brookings Institution Press.
-
 Cohen, D., & Hanretty, C. (2024). Simulating Party Shares. *Political
-Analysis*, 32(1), 140--147.
+Analysis*, 32(1), 140--147. <https://doi.org/10.1017/pan.2023.13>
 
 Gallagher, M. (1991). Proportionality, disproportionality and electoral
 systems. *Electoral Studies*, 10(1), 33--51.

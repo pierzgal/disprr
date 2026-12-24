@@ -20,7 +20,8 @@ simulate_E(
   formula,
   formula_dist = "hh",
   threshold = 0,
-  threshold_country = 0
+  threshold_country = 0,
+  ordered = TRUE
 )
 }
 \arguments{
@@ -52,9 +53,14 @@ convert Dirichlet shares to integer vote counts. Required for
 
 \item{formula_dist}{Character: method for distributing seats among districts.}
 
-\item{threshold}{Numeric: district-level threshold.}
+\item{threshold}{Numeric: district-level threshold, a share in
+\code{[0, 1]}. Ignored when \code{threshold_country} is above 0.}
 
-\item{threshold_country}{Numeric: country-level threshold.}
+\item{threshold_country}{Numeric: country-level threshold, a share in
+\code{[0, 1]}. When above 0 it replaces the district-level threshold.}
+
+\item{ordered}{Logical: should the same party be the largest one in every
+district? See \code{\link{sampleElectionData}}.}
 }
 \value{
 A list with components:
@@ -62,7 +68,11 @@ A list with components:
     \item{Seat_Excess}{Per-party, per-election seat excess measures.}
     \item{Apportionment}{Full district-level apportionment data.}
     \item{Disproportionality_per_elec}{Aggregate indexes per election.}
-    \item{Summary}{Descriptive statistics via \code{psych::describe}.}
+    \item{Summary}{Data frame of descriptive statistics, one row per index:
+      number of elections (\code{n}), \code{mean}, \code{sd}, \code{median},
+      \code{min}, \code{max}, \code{range}, standard error of the mean
+      (\code{se}), \code{IQR}, and the 10th, 25th, 75th and 90th
+      percentiles.}
   }
 }
 \description{

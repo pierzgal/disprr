@@ -22,17 +22,19 @@ simulate_Disp(
   threshold_country = 0,
   minTS = 3,
   maxTS = 20,
-  jump = 2
+  jump = 2,
+  ordered = TRUE
 )
 }
 \arguments{
-\item{seed, dist, np, nd, ne, rate, mean, sd, max, phi, votes_per_district}{Parameters passed to \code{simulate_E}.}
+\item{seed, dist, np, nd, ne, rate, mean, sd, max, phi, votes_per_district, ordered}{Parameters passed to \code{simulate_E}.}
 
 \item{formula}{Character: apportionment method.}
 
 \item{formula_dist}{Character: method for inter-district seat allocation.}
 
-\item{threshold, threshold_country}{Numeric: electoral thresholds.}
+\item{threshold, threshold_country}{Numeric: electoral thresholds. A
+country-level threshold above 0 replaces the district-level one.}
 
 \item{minTS, maxTS, jump}{Integer: range and step for total seats.}
 }

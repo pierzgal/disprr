@@ -16,8 +16,8 @@ A numeric vector of length \code{l}, summing to 1, in descending
 \description{
 Compute the expected vote-share vector for a party system of size \code{l}
 using the recursive Taagepera-Allik rule. The largest party's expected share
-is \eqn{1/\sqrt{l}}; each subsequent rank takes the same fractional bite of
-whatever mass remains:
+is \eqn{1/\sqrt{l}}. Each next party gets the share that is still left,
+divided by the square root of the number of parties still without a share:
 }
 \details{
 \deqn{\mu_1 = 1/\sqrt{l}, \qquad
@@ -27,6 +27,12 @@ The resulting vector is in descending order (largest party first) and is
 normalised to sum to exactly 1. It is used by
 \code{\link{sampleElectionData}} as the mean vector for the calibrated
 Dirichlet distribution (\code{dist = "dirichlet"}).
+
+
+Taagepera and Allik (2006) proposed the formula for seat shares; Cohen and
+Hanretty (2024, equation 1) use it as the mean vector of Dirichlet
+distributions. Using it for vote shares is a modelling choice of this
+package, not a claim that it fits a given party system.
 }
 \examples{
 taagepera_allik(5)

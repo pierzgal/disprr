@@ -28,7 +28,10 @@ A \code{data.frame} with district-level apportionment results
   \code{distTS}.
 }
 \description{
-Allocates seats at the district level using a specified apportionment method,
-then aggregates to country-level results.
+Allocates seats at the district level using a specified apportionment method.
+A country-level threshold, when set, replaces the district-level one. The
+columns \code{Votes} and \code{VoteShare} always describe the votes cast,
+including votes for parties excluded by a threshold. In a district without
+seats every party gets 0 seats and \code{SeatShare} is \code{NA}.
 }
 \keyword{internal}

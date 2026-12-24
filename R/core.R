@@ -20,40 +20,58 @@
 #'   simplex-based distributions.
 #' @param phi Numeric: Dirichlet precision (concentration sum) for
 #'   \code{dist = "dirichlet"}. Higher values yield less election-to-election
-#'   variability around the Taagepera-Allik mean shares. Default 20.
+#'   variability. Default 20.
 #' @param votes_per_district Numeric: total electorate per district. Used to
 #'   convert Dirichlet vote shares into integer vote counts. Required for
 #'   \code{dist = "dirichlet"} or \code{"uniform_simplex"}; ignored otherwise.
-#' @param TS Integer: total number of seats to apportion among districts.
+#' @param TS Integer: total number of seats to apportion among districts. At
+#'   least \code{nd}.
 #' @param formula_dist Character: method used to divide \code{TS} seats among
 #'   districts. One of \code{"hamilton"}, \code{"ad"}, \code{"dh"}, or
 #'   \code{"hh"}.
+#' @param ordered Logical. If \code{TRUE} (default), votes are sorted by size
+#'   in every district, so the same party is the largest one everywhere. If
+#'   \code{FALSE}, votes stay as drawn and the ranking of parties can differ
+#'   between districts.
 #'
 #' @details
 #' The five distributions fall into two families.
 #'
 #' \strong{Independent count distributions} (\code{"uniform"}, \code{"lnorm"},
 #' \code{"exp"}): each party's vote count is drawn independently and then
-#' sorted ascending within the district, so party index corresponds to rank.
+#' sorted within the district (see \code{ordered}), so that party labels
+#' correspond to rank.
 #'
 #' \strong{Compositional (Dirichlet) distributions:}
 #' \describe{
 #'   \item{\code{"uniform_simplex"}}{Symmetric Dirichlet with all concentration
 #'     parameters equal to 1 -- every vector of vote shares on the simplex is
-#'     equally likely. This is the standard benchmark in the analytical
-#'     apportionment literature (Schuster, Pukelsheim, Drton & Draper, 2003).}
+#'     equally likely. Schuster, Pukelsheim, Drton & Draper (2003) make this
+#'     assumption in their study of seat biases.}
 #'   \item{\code{"dirichlet"}}{Asymmetric Dirichlet with concentration
 #'     \eqn{\alpha = \phi\,\mu}, where \eqn{\mu} is the Taagepera-Allik
 #'     expected-share vector (see \code{\link{taagepera_allik}}) and \eqn{\phi}
-#'     is a precision parameter. This produces realistic party-system
-#'     structures and follows the calibration approach of
-#'     Cohen & Hanretty (2024).}
+#'     is a precision parameter. Cohen & Hanretty (2024) use the same mean
+#'     vector for their Dirichlet distributions.}
 #' }
 #'
 #' For both Dirichlet variants, integer counts are obtained by multiplying the
 #' simulated shares by \code{votes_per_district} and applying \code{floor()};
-#' the result is sorted ascending within each district to match the rank-based
-#' convention used by the rest of the package.
+#' the result is then sorted within each district unless \code{ordered = FALSE}.
+#' Sorting changes the averages:
+#' for \code{"dirichlet"}, the largest party's mean share is above its
+#' Taagepera-Allik value and the smallest party's is below it, more so when
+#' \code{phi} is low.
+#'
+#' \strong{Party labels.} \code{P01} is the largest party when
+#' \code{ordered = TRUE}. With \code{ordered = FALSE} and
+#' \code{dist = "dirichlet"} it is the party with the largest expected share,
+#' which need not be the largest in a given district. For the other
+#' distributions with \code{ordered = FALSE} all parties have the same expected
+#' share, so the labels say nothing about size.
+#'
+#' The seed is used only inside the function. The user's own random number
+#' stream is restored afterwards.
 #'
 #' @return A list with components:
 #'   \describe{
@@ -64,6 +82,8 @@
 #'     \item{Votes_Total_Party}{List of per-election party vote totals.}
 #'     \item{Votes_Total}{List of per-election grand totals.}
 #'     \item{Params}{Vector: \code{c(ne, nd, np, TS)}.}
+#'     \item{Party_Labels}{Party labels, in the order of the rows of
+#'       \code{Votes_Dist_Party}.}
 #'   }
 #'
 #' @references
@@ -90,15 +110,34 @@ sampleElectionData <- function(seed = 0,
                                phi = 20,
                                votes_per_district = 1e5,
                                TS,
-                               formula_dist) {
+                               formula_dist,
+                               ordered = TRUE) {
+  rng <- .rng_state()
+  on.exit(.restore_rng(rng))
   set.seed(seed)
   dist <- match.arg(dist, c("uniform", "lnorm", "exp",
                             "dirichlet", "uniform_simplex"))
 
+  ## --- Input validation ---
+  if (!.is_whole(np) || np < 2)
+    stop("'np' must be a whole number, at least 2.")
+  if (!.is_whole(nd) || nd < 1)
+    stop("'nd' must be a whole number, at least 1.")
+  if (!.is_whole(ne) || ne < 1)
+    stop("'ne' must be a whole number, at least 1.")
+  if (!.is_whole(TS) || TS < nd)
+    stop("'TS' must be a whole number, at least as large as 'nd' ",
+         "(one seat per district).")
+
   ## --- Distribution-specific input validation ---
-  if (dist %in% c("uniform", "lnorm", "exp")) {
-    if (is.null(max))
-      stop("'max' must be supplied for dist = '", dist, "'.")
+  needed <- switch(dist,
+    uniform = list(max = max),
+    lnorm   = list(max = max, mean = mean, sd = sd),
+    exp     = list(max = max, rate = rate)
+  )
+  for (arg in names(needed)) {
+    if (!is.numeric(needed[[arg]]))
+      stop("'", arg, "' must be supplied for dist = '", dist, "'.")
   }
   if (dist %in% c("dirichlet", "uniform_simplex")) {
     if (is.null(votes_per_district) || votes_per_district <= 0)
@@ -108,7 +147,11 @@ sampleElectionData <- function(seed = 0,
   if (dist == "dirichlet" && (is.null(phi) || phi <= 0))
     stop("'phi' must be a positive number for dist = 'dirichlet'.")
 
+  if (!isTRUE(ordered) && !isFALSE(ordered))
+    stop("'ordered' must be TRUE or FALSE.")
+
   x <- array(dim = c(np, nd, ne))
+  arrange <- if (ordered) sort else identity    # smallest party first
 
   if (dist %in% c("dirichlet", "uniform_simplex")) {
     ## Compositional path: draw shares on the simplex, scale to counts.
@@ -116,24 +159,36 @@ sampleElectionData <- function(seed = 0,
     for (j in seq_len(ne)) {
       shares <- gtools::rdirichlet(nd, alpha)   # nd x np matrix
       for (i in seq_len(nd)) {
-        x[, i, j] <- sort(floor(shares[i, ] * votes_per_district))
+        x[, i, j] <- arrange(floor(shares[i, ] * votes_per_district))
       }
     }
   } else {
     ## Independent-count path (legacy distributions).
     for (j in seq_len(ne)) {
       for (i in seq_len(nd)) {
-        x[, i, j] <- sort(floor(switch(
+        ## Truncated log-normal and exponential draws: a uniform number
+        ## between 0 and P(X <= max), put through the quantile function.
+        u <- stats::runif(np)
+        x[, i, j] <- arrange(floor(switch(
           dist,
-          uniform = stats::runif(np, min = 0, max = max),
-          lnorm   = truncdist::rtrunc(np, spec = "lnorm", a = 0, b = max,
-                                       meanlog = mean, sdlog = sd),
-          exp     = truncdist::rtrunc(np, spec = "exp", a = 0, b = max,
-                                       rate = rate)
+          uniform = u * max,
+          lnorm   = pmin(stats::qlnorm(u * stats::plnorm(max, mean, sd),
+                                       mean, sd), max),
+          exp     = pmin(stats::qexp(u * stats::pexp(max, rate), rate), max)
         )))
       }
     }
   }
+
+  ## A district without votes has no vote shares. This happens when most
+  ## draws are below 1, because votes are rounded down to whole numbers.
+  if (any(apply(x, c(2, 3), sum) == 0))
+    stop("At least one simulated district received no votes. ",
+         switch(dist,
+           lnorm = "Raise 'mean' or lower 'sd'.",
+           exp   = "Lower 'rate' or raise 'max'.",
+           uniform = "Raise 'max'.",
+           "Raise 'votes_per_district'."))
 
   csum <- vector("list", ne)
   rsum <- vector("list", ne)
@@ -150,7 +205,7 @@ sampleElectionData <- function(seed = 0,
     tsum[[i]] <- sum(x[, , i])
   }
 
-  district_labels <- if.parties.null(nd)
+  district_labels <- paste0("D", seq_len(nd))
   seats_dist <- vector("list", ne)
 
   for (i in seq_len(ne)) {
@@ -181,7 +236,11 @@ sampleElectionData <- function(seed = 0,
     Votes_Total_Dist  = csum,
     Votes_Total_Party = rsum,
     Votes_Total       = tsum,
-    Params            = c(ne, nd, np, TS)
+    Params            = c(ne, nd, np, TS),
+    ## Sorted votes run from the smallest to the largest party. Unsorted ones
+    ## follow the Dirichlet means, which start with the largest party.
+    Party_Labels      = if (ordered) rev(if.parties.null(np)) else
+      if.parties.null(np)
   )
 }
 
@@ -211,15 +270,23 @@ sampleElectionData <- function(seed = 0,
 #' @param formula Character: apportionment method (e.g., \code{"dh"}, \code{"sl"},
 #'   \code{"hamilton"}).
 #' @param formula_dist Character: method for distributing seats among districts.
-#' @param threshold Numeric: district-level threshold.
-#' @param threshold_country Numeric: country-level threshold.
+#' @param threshold Numeric: district-level threshold, a share in
+#'   \code{[0, 1]}. Ignored when \code{threshold_country} is above 0.
+#' @param threshold_country Numeric: country-level threshold, a share in
+#'   \code{[0, 1]}. When above 0 it replaces the district-level threshold.
+#' @param ordered Logical: should the same party be the largest one in every
+#'   district? See \code{\link{sampleElectionData}}.
 #'
 #' @return A list with components:
 #'   \describe{
 #'     \item{Seat_Excess}{Per-party, per-election seat excess measures.}
 #'     \item{Apportionment}{Full district-level apportionment data.}
 #'     \item{Disproportionality_per_elec}{Aggregate indexes per election.}
-#'     \item{Summary}{Descriptive statistics via \code{psych::describe}.}
+#'     \item{Summary}{Data frame of descriptive statistics, one row per index:
+#'       number of elections (\code{n}), \code{mean}, \code{sd}, \code{median},
+#'       \code{min}, \code{max}, \code{range}, standard error of the mean
+#'       (\code{se}), \code{IQR}, and the 10th, 25th, 75th and 90th
+#'       percentiles.}
 #'   }
 #'
 #' @export
@@ -233,14 +300,16 @@ simulate_E <- function(seed,
                        formula,
                        formula_dist = "hh",
                        threshold = 0,
-                       threshold_country = 0) {
-  set.seed(seed)
+                       threshold_country = 0,
+                       ordered = TRUE) {
+  .check_threshold(threshold)
+  .check_threshold(threshold_country, "threshold_country")
 
   sample <- sampleElectionData(
     seed = seed, dist = dist, np = np, nd = nd, ne = ne,
     mean = mean, sd = sd, rate = rate, max = max,
     phi = phi, votes_per_district = votes_per_district,
-    TS = TS, formula_dist = formula_dist
+    TS = TS, formula_dist = formula_dist, ordered = ordered
   )
 
   apportionment <- .ProportionalRepresentation(
@@ -256,9 +325,10 @@ simulate_E <- function(seed,
   for (i in seq_len(ne)) {
     vote_share_list[[i]] <- data.frame(
       VoteShareTotalParty = sample$Votes_Share_Party[[i]],
-      VotesTotalParty = as.integer(sample$Votes_Total_Party[[i]]),
+      ## Not as.integer(): R integers end at about 2.1 billion
+      VotesTotalParty = sample$Votes_Total_Party[[i]],
       elec = paste0("e", i),
-      Party = if.parties.null(np),
+      Party = sample$Party_Labels,
       stringsAsFactors = FALSE
     )
     vote_share_list[[i]] <- vote_share_list[[i]][
@@ -295,7 +365,6 @@ simulate_E <- function(seed,
     SQ         = signif(merged$SeatShareIdeal * TS, 3),
     SE1_i      = signif(merged$seats - merged$VoteShareTotalParty * TS, 3),
     SE2_i      = signif(merged$seat_perc - merged$VoteShareTotalParty, 3),
-    SE2_i_pp   = signif(merged$seat_perc - merged$SeatShareIdeal, 3),
     RSE2_i     = signif(
       ifelse(merged$SeatShareIdeal > 0,
              (merged$seat_perc - merged$SeatShareIdeal) / merged$SeatShareIdeal,
@@ -329,12 +398,7 @@ simulate_E <- function(seed,
   disp <- do.call(rbind, disp_metrics)
   rownames(disp) <- NULL
 
-  summary_stats <- psych::describe(
-    disp[, c("meanRSE2", "LHI", "GHI", "SLI")],
-    quant = c(0.10, 0.25, 0.75, 0.90),
-    IQR = TRUE,
-    skew = FALSE
-  )
+  summary_stats <- .describe_indexes(disp[, c("meanRSE2", "LHI", "GHI", "SLI")])
 
   ## Restore natural election order (e1, e2, ..., e10, ..., e50). aggregate /
   ## merge / split sort by string keys and produce a lex order
@@ -364,11 +428,12 @@ simulate_E <- function(seed,
 #' Computes per-party disproportionality measures using simulated election data
 #' across a range of total seat counts.
 #'
-#' @param seed,dist,np,nd,ne,rate,mean,sd,max,phi,votes_per_district
+#' @param seed,dist,np,nd,ne,rate,mean,sd,max,phi,votes_per_district,ordered
 #'   Parameters passed to \code{simulate_E}.
 #' @param formula Character: apportionment method.
 #' @param formula_dist Character: method for inter-district seat allocation.
-#' @param threshold,threshold_country Numeric: electoral thresholds.
+#' @param threshold,threshold_country Numeric: electoral thresholds. A
+#'   country-level threshold above 0 replaces the district-level one.
 #' @param minTS,maxTS,jump Integer: range and step for total seats.
 #'
 #' @return A list with components:
@@ -398,7 +463,8 @@ simulate_Disp <- function(seed = 0,
                           threshold_country = 0,
                           minTS = 3,
                           maxTS = 20,
-                          jump = 2) {
+                          jump = 2,
+                          ordered = TRUE) {
   if (nd >= minTS)
     stop("'nd' must be less than 'minTS'.")
 
@@ -413,7 +479,8 @@ simulate_Disp <- function(seed = 0,
       mean = mean, sd = sd, rate = rate, max = max,
       phi = phi, votes_per_district = votes_per_district,
       TS = i, formula = formula, formula_dist = formula_dist,
-      threshold = threshold, threshold_country = threshold_country
+      threshold = threshold, threshold_country = threshold_country,
+      ordered = ordered
     )
 
     apport <- sim_list[[k]]$Apportionment
@@ -465,7 +532,7 @@ simulate_Disp <- function(seed = 0,
     split(sb_bw, interaction(sb_bw$TS, sb_bw$Party, drop = TRUE)),
     \(df) data.frame(
       TS = df$TS[1], Party = df$Party[1],
-      SB2_i = mean(df$SB2_i_raw), V = mean(df$Votes),
+      SB2_i = mean(df$SB2_i_raw, na.rm = TRUE), V = mean(df$Votes),
       stringsAsFactors = FALSE
     )
   ))
@@ -494,20 +561,57 @@ simulate_Disp <- function(seed = 0,
 # ----
 
 
+## District magnitude as an ordered set of axis / legend labels
+.dm_factor <- function(dm) factor(round(dm, 2))
+
+## Box plot with thin lines. ggplot2 4.0.0 replaced the 'fatten' argument
+## with 'median.linewidth' (fatten times the line width of the box).
+.thin_boxplot <- function(mapping, outlier.size) {
+  args <- list(mapping = mapping, linewidth = 0.25, outlier.size = outlier.size)
+  if (utils::packageVersion("ggplot2") >= "4.0.0") {
+    args$median.linewidth <- 0.1
+  } else {
+    args$fatten <- 0.4
+  }
+  do.call(ggplot2::geom_boxplot, args)
+}
+
+
 #' Plot Per-party Disproportionality Measures
 #'
 #' Produces diagnostic plots for per-party disproportionality across district
 #' sizes.
 #'
 #' @param bias_data A list returned by \code{simulate_Disp}.
-#' @param tse Numeric vector: horizontal reference lines for seat excess plots.
+#' @param tse Numeric vector: horizontal reference lines for the plots of seat
+#'   excess in seats. Default 0 (exact proportionality). For d'Hondt with
+#'   three parties, all vote shares equally likely, the theoretical seat biases
+#'   are \code{c(5/12, -1/12, -4/12)} from the largest to the smallest party
+#'   (Schuster et al., 2003). \code{\link{seat_bias_theory}} gives the values
+#'   for other numbers of parties and two other methods.
+#'
+#' @details
+#' \code{DM} in the plots is district magnitude: total seats divided by the
+#' number of districts.
 #'
 #' @return A list of \code{ggplot} objects.
 #'
+#' @references
+#' Schuster, K., Pukelsheim, F., Drton, M. & Draper, N. R. (2003).
+#' Seat biases of apportionment methods for proportional representation.
+#' \emph{Electoral Studies}, 22(4), 651--676.
+#'
 #' @export
-plot_Disp <- function(bias_data,
-                      tse = c(0, 5/12, -1/12, -4/12)) {
+plot_Disp <- function(bias_data, tse = 0) {
   sb <- bias_data$sb_bw
+
+  ## District magnitude = total seats / number of districts
+  nd <- length(unique(sb$dist))
+  sb$DM <- .dm_factor(sb$TS / nd)
+  ese <- bias_data$ese
+  ese$DM <- .dm_factor(ese$TS / nd)
+  ese2 <- bias_data$ese2
+  ese2$DM <- .dm_factor(ese2$TS / nd)
 
   base_theme <- ggplot2::theme_classic() +
     ggplot2::theme(
@@ -517,19 +621,15 @@ plot_Disp <- function(bias_data,
       text = ggplot2::element_text(size = 12)
     )
 
-  viridis_fill <- viridis::scale_fill_viridis(
-    discrete = TRUE, name = "DM", option = "D", begin = 0.5
+  viridis_fill <- ggplot2::scale_fill_viridis_d(
+    name = "DM", option = "D", begin = 0.5
   )
-
-  box_params <- list(lwd = 0.25, fatten = 0.4, outlier.size = 0.3)
 
   ## Plot 1: SE1_i by raw Seats
   p1 <- ggplot2::ggplot(sb) +
-    ggplot2::geom_boxplot(
-      ggplot2::aes(x = Party, y = Seats - VoteShare * distTS,
-                   fill = factor(TS)),
-      lwd = box_params$lwd, fatten = box_params$fatten,
-      outlier.size = box_params$outlier.size
+    .thin_boxplot(
+      ggplot2::aes(x = Party, y = Seats - VoteShare * distTS, fill = DM),
+      outlier.size = 0.3
     ) +
     ggplot2::ylab("SE1_i(DM)") +
     viridis_fill +
@@ -537,48 +637,47 @@ plot_Disp <- function(bias_data,
     base_theme
 
   ## Plot 2: SE2_i faceted by party
-  viridis_fill2 <- viridis::scale_fill_viridis(
-    discrete = TRUE, name = "DM", option = "D", begin = 0.6
+  viridis_fill2 <- ggplot2::scale_fill_viridis_d(
+    name = "DM", option = "D", begin = 0.6
   )
 
   p2 <- ggplot2::ggplot(sb) +
-    ggplot2::geom_boxplot(
-      ggplot2::aes(x = "", y = SeatShare - VoteShare, fill = factor(TS)),
-      lwd = box_params$lwd, fatten = box_params$fatten,
-      outlier.size = box_params$outlier.size
+    .thin_boxplot(
+      ggplot2::aes(x = "", y = SeatShare - VoteShare, fill = DM),
+      outlier.size = 0.3
     ) +
     ggplot2::facet_wrap(~Party) +
     ggplot2::ylab("SE2_i(DM)") +
     viridis_fill2 +
-    ggplot2::geom_hline(yintercept = c(0, 0.1), colour = "blue") +
+    ggplot2::geom_hline(yintercept = 0, colour = "blue") +
     base_theme +
     ggplot2::stat_summary(
-      ggplot2::aes(x = "", y = SeatShare - VoteShare, fill = factor(TS)),
+      ggplot2::aes(x = "", y = SeatShare - VoteShare, fill = DM),
       fun = "mean", shape = 3, geom = "point", size = 2,
       position = ggplot2::position_dodge(width = 0.75), color = "black"
     )
 
   ## Plot 3: SB1_i bias
-  p3 <- ggplot2::ggplot(bias_data$ese) +
+  p3 <- ggplot2::ggplot(ese) +
     ggplot2::geom_point(
-      ggplot2::aes(x = Party, y = SB1_i, colour = factor(TS)),
+      ggplot2::aes(x = Party, y = SB1_i, colour = DM),
       size = 4, alpha = 0.5
     ) +
     ggplot2::ylab("B_i1(DM)") +
     ggplot2::facet_grid(~V) +
-    viridis::scale_color_viridis(name = "DM", discrete = TRUE) +
+    ggplot2::scale_colour_viridis_d(name = "DM") +
     ggplot2::theme_classic() +
     ggplot2::geom_hline(yintercept = tse)
 
   ## Plot 4: SB2_i bias
-  p4 <- ggplot2::ggplot(bias_data$ese2) +
+  p4 <- ggplot2::ggplot(ese2) +
     ggplot2::geom_point(
-      ggplot2::aes(x = Party, y = SB2_i, colour = factor(TS)),
+      ggplot2::aes(x = Party, y = SB2_i, colour = DM),
       size = 4, alpha = 0.5
     ) +
     ggplot2::ylab("B_i2(DM)") +
     ggplot2::facet_grid(~V) +
-    viridis::scale_color_viridis(name = "DM", discrete = TRUE) +
+    ggplot2::scale_colour_viridis_d(name = "DM") +
     ggplot2::theme_classic() +
     ggplot2::geom_hline(yintercept = 0)
 
@@ -591,7 +690,7 @@ plot_Disp <- function(bias_data,
     ggplot2::ylab("B_i1(DM)") +
     ggplot2::theme_classic() +
     ggplot2::geom_hline(yintercept = tse) +
-    viridis::scale_color_viridis(name = "TV", discrete = TRUE)
+    ggplot2::scale_colour_viridis_d(name = "TV")
 
   list(p1, p2, p3, p4, p5)
 }
@@ -606,10 +705,11 @@ plot_Disp <- function(bias_data,
 #' computing aggregate disproportionality indexes (GHI, LHI, SLI, ENPP, NPP).
 #' Optionally fits \eqn{GHI \sim C \cdot e^{\alpha \cdot DM}} models.
 #'
-#' @param seed,np,nd,ne,dist,rate,mean,sd,max,phi,votes_per_district
+#' @param seed,np,nd,ne,dist,rate,mean,sd,max,phi,votes_per_district,ordered
 #'   Parameters passed to \code{simulate_E}.
 #' @param minTS,maxTS,jump Integer: range and step for total seats.
-#' @param threshold,threshold_country Numeric: electoral thresholds.
+#' @param threshold,threshold_country Numeric: electoral thresholds. A
+#'   country-level threshold above 0 replaces the district-level one.
 #' @param start_C,start_alpha Numeric: NLS starting values.
 #' @param model Logical: if \code{TRUE}, fit exponential decay models.
 #' @param methods Character vector: method codes to simulate. Defaults to
@@ -620,8 +720,9 @@ plot_Disp <- function(bias_data,
 #'   \code{"hamilton"} may be supplied; an unknown code raises an error.
 #' @param formula_dist Character: method for inter-district seat allocation.
 #'
-#' @return A list with \code{summary} (combined disproportionality data),
-#'   per-method model objects (if \code{model = TRUE}), and per-method
+#' @return A list with \code{summary} (combined disproportionality data; the
+#'   column \code{TS} holds total seats and \code{DM} the average district
+#'   magnitude, i.e. \code{TS / nd}), per-method model objects (if \code{model = TRUE}), and per-method
 #'   raw simulation results.
 #'
 #' @export
@@ -646,7 +747,8 @@ Disp2 <- function(seed = 0,
                   model = TRUE,
                   methods = c("dh", "sl", "msl", "hamilton",
                               "hh", "ad", "imperiali", "danish"),
-                  formula_dist = "hh") {
+                  formula_dist = "hh",
+                  ordered = TRUE) {
 
   method_labels <- c(
     dh = "DH", sl = "SL", msl = "MSL", danish = "Danish", hsl = "HSL",
@@ -679,12 +781,14 @@ Disp2 <- function(seed = 0,
         dist = dist, rate = rate, mean = mean, sd = sd, max = max,
         phi = phi, votes_per_district = votes_per_district,
         TS = i, formula = meth, formula_dist = formula_dist,
-        threshold = threshold, threshold_country = threshold_country
+        threshold = threshold, threshold_country = threshold_country,
+        ordered = ordered
       )
 
       disp_df <- raw_list[[k]]$Disproportionality_per_elec
       disp_df$method <- label
-      disp_df$DM <- i
+      disp_df$DM <- i / nd    # district magnitude: seats per district
+      disp_df$TS <- i
       disp_df$NP <- np
       disp_list[[k]] <- disp_df
     }
@@ -737,8 +841,10 @@ Disp2 <- function(seed = 0,
 #' and apportionment methods.
 #'
 #' @param data A list returned by \code{Disp2}.
-#' @param methods Character vector: method labels to include in the plot
-#'   (must match labels in the data).
+#' @param methods Character vector: labels of the methods to draw, as in the
+#'   \code{method} column of \code{data$summary} (e.g. \code{"DH"}).
+#'   \code{NULL} (default) draws every method in the data. Labels that are not
+#'   in the data give a warning, or an error if none of them is.
 #' @param vlines Numeric vector: x-axis positions for vertical reference lines.
 #'   Default is \code{NULL} (no vertical lines). Values refer to factor levels
 #'   on the DM axis.
@@ -748,9 +854,17 @@ Disp2 <- function(seed = 0,
 #'
 #' @export
 plot_Disp2 <- function(data = NULL,
-                       methods = c("DH", "SL", "H", "Imperiali"),
+                       methods = NULL,
                        vlines = NULL) {
   lghi_all <- data[["summary"]]
+  available <- unique(lghi_all$method)
+  if (is.null(methods)) methods <- available
+  absent <- setdiff(methods, available)
+  if (length(absent) > 0L) {
+    msg <- paste0("Not in the data: ", paste(absent, collapse = ", "),
+                  ". Available labels: ", paste(available, collapse = ", "), ".")
+    if (length(absent) == length(unique(methods))) stop(msg) else warning(msg)
+  }
   lghi_all <- lghi_all[lghi_all$method %in% methods, ]
 
   base_theme <- ggplot2::theme_classic() +
@@ -760,11 +874,6 @@ plot_Disp2 <- function(data = NULL,
       axis.ticks = ggplot2::element_line(linewidth = 0.35, color = "black"),
       text = ggplot2::element_text(size = 12)
     )
-
-  hlines_ghi <- ggplot2::geom_hline(
-    yintercept = c(0.1, 0.05),
-    linewidth = 0.35, linetype = "longdash", colour = "blue"
-  )
 
   vlines_layer <- if (!is.null(vlines)) {
     ggplot2::geom_vline(
@@ -777,20 +886,19 @@ plot_Disp2 <- function(data = NULL,
   has_predicted <- "GHI_predicted" %in% names(lghi_all)
 
   plot_GHI <- ggplot2::ggplot(lghi_all) +
-    ggplot2::geom_boxplot(
-      ggplot2::aes(x = as.factor(DM), y = GHI),
-      lwd = 0.25, fatten = 0.4, outlier.size = 0.6
+    .thin_boxplot(
+      ggplot2::aes(x = .dm_factor(DM), y = GHI),
+      outlier.size = 0.6
     ) +
     ggplot2::facet_wrap(~method) +
     ggplot2::xlab("DM") +
     ggplot2::ylab("GHI") +
-    hlines_ghi +
     base_theme
 
   if (has_predicted) {
     plot_GHI <- plot_GHI +
       ggplot2::geom_line(
-        ggplot2::aes(x = as.factor(DM), y = GHI_predicted, group = 1),
+        ggplot2::aes(x = .dm_factor(DM), y = GHI_predicted, group = 1),
         linewidth = 0.35, colour = "blue"
       )
   }

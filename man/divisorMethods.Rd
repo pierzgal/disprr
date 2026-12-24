@@ -16,7 +16,8 @@ divisorMethods(
 }
 \arguments{
 \item{parties}{A character vector of party labels, same length as \code{votes}.
-If \code{NULL}, 3-letter identifiers are generated automatically.}
+If \code{NULL}, the parties are called \code{P01}, \code{P02}, \ldots from
+the largest to the smallest.}
 
 \item{votes}{A numeric vector of non-negative votes received by each party.}
 
@@ -31,25 +32,27 @@ If \code{NULL}, 3-letter identifiers are generated automatically.}
     divisors 0.5, 1.5, 2.5, \ldots (a constant rescaling that does not
     affect the ranking of quotients).}
   \item{\code{"msl"}}{Modified Sainte-Laguë (first divisor 1.4,
-    then 3, 5, 7, \ldots). Used in Scandinavian countries.}
+    then 3, 5, 7, \ldots). A party needs more votes for its first seat
+    than under \code{"sl"}.}
   \item{\code{"danish"}}{Danish modified Sainte-Laguë (divisors:
     1, 4, 7, 10, \ldots).}
-  \item{\code{"hsl"}}{Hungarian modified Sainte-Laguë (first divisor
-    1.5, then 3, 5, 7, \ldots).}
+  \item{\code{"hsl"}}{Modified Sainte-Laguë with first divisor 1.5
+    (then 3, 5, 7, \ldots).}
   \item{\code{"imperiali"}}{Imperiali divisor method (divisors: 1, 1.5, 2,
     2.5, \ldots). Not to be confused with the Imperiali quota (a largest
     remainder method).}
   \item{\code{"hh"}}{Huntington-Hill / Equal Proportions (divisors:
     \eqn{\sqrt{n(n-1)}} for \eqn{n = 1, 2, \ldots}). Used for U.S. House
-    apportionment. The first divisor is 0, guaranteeing at least 1 seat to
-    every party with positive votes.}
+    apportionment (U.S. Census Bureau, 2021). The first divisor is 0, so
+    every party with votes gets at least 1 seat when there are at least
+    as many seats as such parties.}
   \item{\code{"wb"}}{Webster / Major Fractions (divisors: 0.5, 1.5, 2.5,
     \ldots). Produces identical results to Sainte-Laguë (\code{"sl"}).}
   \item{\code{"jef"}}{Jefferson / Greatest Divisors (divisors: 1, 2, 3,
     \ldots). Identical to D'Hondt (\code{"dh"}).}
   \item{\code{"ad"}}{Adams / Smallest Divisors (divisors: 0, 1, 2, 3,
-    \ldots). Most favorable to small parties. The first divisor is 0,
-    guaranteeing at least 1 seat to every party with positive votes.}
+    \ldots). The first divisor is 0, so every party with votes gets at
+    least 1 seat when there are at least as many seats as such parties.}
   \item{\code{"hb"}}{Hagenbach-Bischoff (divisors: 1, 2, 3, \ldots).
     Identical to D'Hondt (\code{"dh"}).}
 }}
@@ -84,4 +87,8 @@ divisorMethods(
   method = "dh"
 )
 
+}
+\references{
+U.S. Census Bureau (2021). Computing Apportionment.
+\url{https://www.census.gov/topics/public-sector/congressional-apportionment/about/computing.html}
 }

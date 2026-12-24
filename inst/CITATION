@@ -1,0 +1,9 @@
+bibentry(
+  bibtype = "Manual",
+  title = paste("disprr: Simulate Proportional Representation Election Results",
+                "and Compute Disproportionality Measures"),
+  author = person("Michal", "Pierzgalski"),
+  year = "2026",
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/pierzgal/disprr"
+)

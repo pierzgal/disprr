@@ -25,15 +25,17 @@ Disp2(
   start_alpha = -0.2,
   model = TRUE,
   methods = c("dh", "sl", "msl", "hamilton", "hh", "ad", "imperiali", "danish"),
-  formula_dist = "hh"
+  formula_dist = "hh",
+  ordered = TRUE
 )
 }
 \arguments{
-\item{seed, np, nd, ne, dist, rate, mean, sd, max, phi, votes_per_district}{Parameters passed to \code{simulate_E}.}
+\item{seed, np, nd, ne, dist, rate, mean, sd, max, phi, votes_per_district, ordered}{Parameters passed to \code{simulate_E}.}
 
 \item{minTS, maxTS, jump}{Integer: range and step for total seats.}
 
-\item{threshold, threshold_country}{Numeric: electoral thresholds.}
+\item{threshold, threshold_country}{Numeric: electoral thresholds. A
+country-level threshold above 0 replaces the district-level one.}
 
 \item{start_C, start_alpha}{Numeric: NLS starting values.}
 
@@ -49,8 +51,9 @@ Any divisor-method code accepted by \code{divisorMethods} (\code{"dh"},
 \item{formula_dist}{Character: method for inter-district seat allocation.}
 }
 \value{
-A list with \code{summary} (combined disproportionality data),
-  per-method model objects (if \code{model = TRUE}), and per-method
+A list with \code{summary} (combined disproportionality data; the
+  column \code{TS} holds total seats and \code{DM} the average district
+  magnitude, i.e. \code{TS / nd}), per-method model objects (if \code{model = TRUE}), and per-method
   raw simulation results.
 }
 \description{

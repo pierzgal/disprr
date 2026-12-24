@@ -3,7 +3,8 @@
 #' Allocate seats to parties using a variety of divisor methods.
 #'
 #' @param parties A character vector of party labels, same length as \code{votes}.
-#'   If \code{NULL}, 3-letter identifiers are generated automatically.
+#'   If \code{NULL}, the parties are called \code{P01}, \code{P02}, \ldots from
+#'   the largest to the smallest.
 #' @param votes A numeric vector of non-negative votes received by each party.
 #' @param seats A positive integer: the number of seats to apportion.
 #' @param method A character string selecting the divisor method. Available methods:
@@ -15,25 +16,27 @@
 #'       divisors 0.5, 1.5, 2.5, \ldots (a constant rescaling that does not
 #'       affect the ranking of quotients).}
 #'     \item{\code{"msl"}}{Modified Sainte-Laguë (first divisor 1.4,
-#'       then 3, 5, 7, \ldots). Used in Scandinavian countries.}
+#'       then 3, 5, 7, \ldots). A party needs more votes for its first seat
+#'       than under \code{"sl"}.}
 #'     \item{\code{"danish"}}{Danish modified Sainte-Laguë (divisors:
 #'       1, 4, 7, 10, \ldots).}
-#'     \item{\code{"hsl"}}{Hungarian modified Sainte-Laguë (first divisor
-#'       1.5, then 3, 5, 7, \ldots).}
+#'     \item{\code{"hsl"}}{Modified Sainte-Laguë with first divisor 1.5
+#'       (then 3, 5, 7, \ldots).}
 #'     \item{\code{"imperiali"}}{Imperiali divisor method (divisors: 1, 1.5, 2,
 #'       2.5, \ldots). Not to be confused with the Imperiali quota (a largest
 #'       remainder method).}
 #'     \item{\code{"hh"}}{Huntington-Hill / Equal Proportions (divisors:
 #'       \eqn{\sqrt{n(n-1)}} for \eqn{n = 1, 2, \ldots}). Used for U.S. House
-#'       apportionment. The first divisor is 0, guaranteeing at least 1 seat to
-#'       every party with positive votes.}
+#'       apportionment (U.S. Census Bureau, 2021). The first divisor is 0, so
+#'       every party with votes gets at least 1 seat when there are at least
+#'       as many seats as such parties.}
 #'     \item{\code{"wb"}}{Webster / Major Fractions (divisors: 0.5, 1.5, 2.5,
 #'       \ldots). Produces identical results to Sainte-Laguë (\code{"sl"}).}
 #'     \item{\code{"jef"}}{Jefferson / Greatest Divisors (divisors: 1, 2, 3,
 #'       \ldots). Identical to D'Hondt (\code{"dh"}).}
 #'     \item{\code{"ad"}}{Adams / Smallest Divisors (divisors: 0, 1, 2, 3,
-#'       \ldots). Most favorable to small parties. The first divisor is 0,
-#'       guaranteeing at least 1 seat to every party with positive votes.}
+#'       \ldots). The first divisor is 0, so every party with votes gets at
+#'       least 1 seat when there are at least as many seats as such parties.}
 #'     \item{\code{"hb"}}{Hagenbach-Bischoff (divisors: 1, 2, 3, \ldots).
 #'       Identical to D'Hondt (\code{"dh"}).}
 #'   }
@@ -54,6 +57,10 @@
 #' @return A \code{data.frame} with columns:
 #'   \code{Party}, \code{Seats}, \code{SeatShare}, \code{Votes}, \code{VoteShare}.
 #'
+#' @references
+#' U.S. Census Bureau (2021). Computing Apportionment.
+#' \url{https://www.census.gov/topics/public-sector/congressional-apportionment/about/computing.html}
+#'
 #' @examples
 #' divisorMethods(
 #'   parties = c("A", "B", "C"),
@@ -73,21 +80,18 @@ divisorMethods <- function(parties = NULL,
   method <- match.arg(method)
 
   ## --- Input validation ---
-  if (is.null(votes) || length(votes) == 0L)
-    stop("'votes' must be a non-empty numeric vector.")
-  if (any(votes < 0))
-    stop("'votes' must not contain negative values.")
-  if (is.null(seats) || seats < 1L)
-    stop("'seats' must be a positive integer.")
+  .check_votes(votes)
+  .check_threshold(threshold)
+  if (!.is_whole(seats) || seats < 1)
+    stop("'seats' must be a positive integer (a single whole number).")
   seats <- as.integer(seats)
 
   if (is.null(parties)) {
-    parties <- if.parties.null(length(votes))
+    ## P01 = largest number of votes
+    parties <- if.parties.null(length(votes))[rank(-votes, ties.method = "first")]
   }
   if (length(parties) != length(votes))
     stop("'parties' and 'votes' must have the same length.")
-  if (threshold < 0 || threshold > 1)
-    stop("'threshold' must be between 0 and 1.")
 
   ## --- Apply threshold ---
   vote_shares <- votes / sum(votes)
@@ -139,6 +143,12 @@ divisorMethods <- function(parties = NULL,
 #'
 #' @inheritParams divisorMethods
 #'
+#' @details
+#' When two or more remainders are equal and there are not enough seats left
+#' for all of them, the seat goes to the party with more votes. This is the
+#' same rule as in \code{\link{divisorMethods}}. If the votes are equal as
+#' well, the party that comes first in the input gets the seat.
+#'
 #' @return A \code{data.frame} with columns:
 #'   \code{Party}, \code{Seats}, \code{SeatShare}, \code{Votes}, \code{VoteShare}.
 #'
@@ -156,21 +166,18 @@ LR_Hamilton <- function(parties = NULL,
                         threshold = 0,
                         order_name = TRUE) {
   ## --- Input validation ---
-  if (is.null(votes) || length(votes) == 0L)
-    stop("'votes' must be a non-empty numeric vector.")
-  if (any(votes < 0))
-    stop("'votes' must not contain negative values.")
-  if (is.null(seats) || seats < 1L)
-    stop("'seats' must be a positive integer.")
+  .check_votes(votes)
+  .check_threshold(threshold)
+  if (!.is_whole(seats) || seats < 1)
+    stop("'seats' must be a positive integer (a single whole number).")
   seats <- as.integer(seats)
 
   if (is.null(parties)) {
-    parties <- if.parties.null(length(votes))
+    ## P01 = largest number of votes
+    parties <- if.parties.null(length(votes))[rank(-votes, ties.method = "first")]
   }
   if (length(parties) != length(votes))
     stop("'parties' and 'votes' must have the same length.")
-  if (threshold < 0 || threshold > 1)
-    stop("'threshold' must be between 0 and 1.")
 
   ## --- Apply threshold ---
   vote_shares <- votes / sum(votes)
@@ -188,7 +195,11 @@ LR_Hamilton <- function(parties = NULL,
   seats_remaining <- seats - sum(integer_parts)
 
   if (seats_remaining > 0L) {
-    extra <- order(remainders, decreasing = TRUE)[seq_len(seats_remaining)]
+    ## Equal remainders go to the party with more votes, as in
+    ## divisorMethods(). Rounding to 10 decimals removes floating-point noise,
+    ## so that remainders that are equal on paper are treated as equal here.
+    extra <- order(round(remainders, 10), working_votes,
+                   decreasing = TRUE)[seq_len(seats_remaining)]
     integer_parts[extra] <- integer_parts[extra] + 1L
   }
 
@@ -212,6 +223,32 @@ LR_Hamilton <- function(parties = NULL,
 
   rownames(output) <- NULL
   output
+}
+
+
+# ---- Internal helpers for input checks ----
+
+## TRUE for a single, non-missing whole number
+.is_whole <- function(x) {
+  is.numeric(x) && length(x) == 1L && is.finite(x) && x == round(x)
+}
+
+## Stop with a readable message if 'votes' cannot be apportioned
+.check_votes <- function(votes) {
+  if (is.null(votes) || length(votes) == 0L || !is.numeric(votes))
+    stop("'votes' must be a non-empty numeric vector.", call. = FALSE)
+  if (anyNA(votes) || any(is.infinite(votes)))
+    stop("'votes' must not contain missing or infinite values.", call. = FALSE)
+  if (any(votes < 0))
+    stop("'votes' must not contain negative values.", call. = FALSE)
+  if (sum(votes) == 0)
+    stop("'votes' must contain at least one vote.", call. = FALSE)
+}
+
+## Stop with a readable message if a threshold is not a share
+.check_threshold <- function(x, name = "threshold") {
+  if (!is.numeric(x) || length(x) != 1L || is.na(x) || x < 0 || x > 1)
+    stop("'", name, "' must be a single number between 0 and 1.", call. = FALSE)
 }
 
 

@@ -10,10 +10,15 @@ if.parties.null(x)
 \item{x}{Integer: the number of parties.}
 }
 \value{
-A character vector of length \code{x} with deterministic 3-letter codes.
+A character vector of length \code{x}.
 }
 \description{
-Create 3-letter identifiers for parties when no party labels are supplied.
+Create the labels \code{P01}, \code{P02}, \ldots for parties without names.
+Until version 0.3.2 the labels were random 3-letter codes.
+}
+\details{
+In simulated elections \code{P01} is the largest party, \code{P02} the
+second largest, and so on; see \code{\link{sampleElectionData}}.
 }
 \examples{
 if.parties.null(4)

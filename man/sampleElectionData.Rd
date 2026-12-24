@@ -17,7 +17,8 @@ sampleElectionData(
   phi = 20,
   votes_per_district = 1e+05,
   TS,
-  formula_dist
+  formula_dist,
+  ordered = TRUE
 )
 }
 \arguments{
@@ -47,17 +48,23 @@ simplex-based distributions.}
 
 \item{phi}{Numeric: Dirichlet precision (concentration sum) for
 \code{dist = "dirichlet"}. Higher values yield less election-to-election
-variability around the Taagepera-Allik mean shares. Default 20.}
+variability. Default 20.}
 
 \item{votes_per_district}{Numeric: total electorate per district. Used to
 convert Dirichlet vote shares into integer vote counts. Required for
 \code{dist = "dirichlet"} or \code{"uniform_simplex"}; ignored otherwise.}
 
-\item{TS}{Integer: total number of seats to apportion among districts.}
+\item{TS}{Integer: total number of seats to apportion among districts. At
+least \code{nd}.}
 
 \item{formula_dist}{Character: method used to divide \code{TS} seats among
 districts. One of \code{"hamilton"}, \code{"ad"}, \code{"dh"}, or
 \code{"hh"}.}
+
+\item{ordered}{Logical. If \code{TRUE} (default), votes are sorted by size
+in every district, so the same party is the largest one everywhere. If
+\code{FALSE}, votes stay as drawn and the ranking of parties can differ
+between districts.}
 }
 \value{
 A list with components:
@@ -69,6 +76,8 @@ A list with components:
     \item{Votes_Total_Party}{List of per-election party vote totals.}
     \item{Votes_Total}{List of per-election grand totals.}
     \item{Params}{Vector: \code{c(ne, nd, np, TS)}.}
+    \item{Party_Labels}{Party labels, in the order of the rows of
+      \code{Votes_Dist_Party}.}
   }
 }
 \description{
@@ -80,26 +89,39 @@ The five distributions fall into two families.
 
 \strong{Independent count distributions} (\code{"uniform"}, \code{"lnorm"},
 \code{"exp"}): each party's vote count is drawn independently and then
-sorted ascending within the district, so party index corresponds to rank.
+sorted within the district (see \code{ordered}), so that party labels
+correspond to rank.
 
 \strong{Compositional (Dirichlet) distributions:}
 \describe{
   \item{\code{"uniform_simplex"}}{Symmetric Dirichlet with all concentration
     parameters equal to 1 -- every vector of vote shares on the simplex is
-    equally likely. This is the standard benchmark in the analytical
-    apportionment literature (Schuster, Pukelsheim, Drton & Draper, 2003).}
+    equally likely. Schuster, Pukelsheim, Drton & Draper (2003) make this
+    assumption in their study of seat biases.}
   \item{\code{"dirichlet"}}{Asymmetric Dirichlet with concentration
     \eqn{\alpha = \phi\,\mu}, where \eqn{\mu} is the Taagepera-Allik
     expected-share vector (see \code{\link{taagepera_allik}}) and \eqn{\phi}
-    is a precision parameter. This produces realistic party-system
-    structures and follows the calibration approach of
-    Cohen & Hanretty (2024).}
+    is a precision parameter. Cohen & Hanretty (2024) use the same mean
+    vector for their Dirichlet distributions.}
 }
 
 For both Dirichlet variants, integer counts are obtained by multiplying the
 simulated shares by \code{votes_per_district} and applying \code{floor()};
-the result is sorted ascending within each district to match the rank-based
-convention used by the rest of the package.
+the result is then sorted within each district unless \code{ordered = FALSE}.
+Sorting changes the averages:
+for \code{"dirichlet"}, the largest party's mean share is above its
+Taagepera-Allik value and the smallest party's is below it, more so when
+\code{phi} is low.
+
+\strong{Party labels.} \code{P01} is the largest party when
+\code{ordered = TRUE}. With \code{ordered = FALSE} and
+\code{dist = "dirichlet"} it is the party with the largest expected share,
+which need not be the largest in a given district. For the other
+distributions with \code{ordered = FALSE} all parties have the same expected
+share, so the labels say nothing about size.
+
+The seed is used only inside the function. The user's own random number
+stream is restored afterwards.
 }
 \references{
 Cohen, D. & Hanretty, C. (2024). Simulating Party Shares.

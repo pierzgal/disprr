@@ -14,7 +14,8 @@ LR_Hamilton(
 }
 \arguments{
 \item{parties}{A character vector of party labels, same length as \code{votes}.
-If \code{NULL}, 3-letter identifiers are generated automatically.}
+If \code{NULL}, the parties are called \code{P01}, \code{P02}, \ldots from
+the largest to the smallest.}
 
 \item{votes}{A numeric vector of non-negative votes received by each party.}
 
@@ -32,6 +33,12 @@ A \code{data.frame} with columns:
 }
 \description{
 Allocate seats to parties using the Hamilton-Hare largest remainder method.
+}
+\details{
+When two or more remainders are equal and there are not enough seats left
+for all of them, the seat goes to the party with more votes. This is the
+same rule as in \code{\link{divisorMethods}}. If the votes are equal as
+well, the party that comes first in the input gets the seat.
 }
 \examples{
 LR_Hamilton(

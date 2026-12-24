@@ -4,12 +4,17 @@
 \alias{plot_Disp}
 \title{Plot Per-party Disproportionality Measures}
 \usage{
-plot_Disp(bias_data, tse = c(0, 5/12, -1/12, -4/12))
+plot_Disp(bias_data, tse = 0)
 }
 \arguments{
 \item{bias_data}{A list returned by \code{simulate_Disp}.}
 
-\item{tse}{Numeric vector: horizontal reference lines for seat excess plots.}
+\item{tse}{Numeric vector: horizontal reference lines for the plots of seat
+excess in seats. Default 0 (exact proportionality). For d'Hondt with
+three parties, all vote shares equally likely, the theoretical seat biases
+are \code{c(5/12, -1/12, -4/12)} from the largest to the smallest party
+(Schuster et al., 2003). \code{\link{seat_bias_theory}} gives the values
+for other numbers of parties and two other methods.}
 }
 \value{
 A list of \code{ggplot} objects.
@@ -17,4 +22,13 @@ A list of \code{ggplot} objects.
 \description{
 Produces diagnostic plots for per-party disproportionality across district
 sizes.
+}
+\details{
+\code{DM} in the plots is district magnitude: total seats divided by the
+number of districts.
+}
+\references{
+Schuster, K., Pukelsheim, F., Drton, M. & Draper, N. R. (2003).
+Seat biases of apportionment methods for proportional representation.
+\emph{Electoral Studies}, 22(4), 651--676.
 }

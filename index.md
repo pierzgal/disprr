@@ -16,7 +16,7 @@ methods and provides a full simulation-to-analysis pipeline.
 | `"sl"` | Sainte-Lague | Divisor (= Webster) |
 | `"msl"` | Modified Sainte-Lague | Divisor (first divisor 1.4) |
 | `"danish"` | Danish Sainte-Lague | Divisor (1, 4, 7, 10, ...) |
-| `"hsl"` | Hungarian Sainte-Lague | Divisor (first divisor 1.5) |
+| `"hsl"` | Modified Sainte-Lague | Divisor (first divisor 1.5) |
 | `"imperiali"` | Imperiali | Divisor (1, 1.5, 2, 2.5, ...) |
 | `"hh"` | Huntington-Hill | Divisor (geometric mean) |
 | `"ad"` | Adams | Divisor (smallest divisors) |
@@ -29,12 +29,14 @@ methods and provides a full simulation-to-analysis pipeline.
 - **SLI** -- Sainte-Lague index
 - **ENPP** -- Effective number of parliamentary parties
 - Per-party seat excess and bias measures
+- Average seat bonus of each party, and seats won as a vote share changes
+- Theoretical seat biases (Schuster et al., 2003)
 
 ### Vote-distribution models
 
 - **Independent log-normal** (also uniform, exponential) -- legacy count draws
-- **Dirichlet, calibrated** -- Taagepera-Allik mean shares (realistic party systems)
-- **Uniform on simplex** -- symmetric Dirichlet (Pukelsheim benchmark)
+- **Dirichlet** -- Taagepera-Allik rule as mean shares
+- **Uniform on simplex** -- symmetric Dirichlet, every vector of vote shares equally likely
 
 ## Installation
 

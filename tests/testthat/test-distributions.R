@@ -49,7 +49,7 @@ test_that("dirichlet path returns the documented sample structure", {
   )
   expect_named(s, c("Votes_Dist_Party", "Seats_Dist", "Votes_Share_Party",
                     "Votes_Total_Dist", "Votes_Total_Party", "Votes_Total",
-                    "Params"))
+                    "Params", "Party_Labels"))
   expect_equal(dim(s$Votes_Dist_Party), c(4, 2, 5))
   expect_equal(s$Params, c(5, 2, 4, 10))
 })

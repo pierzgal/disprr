@@ -4,17 +4,15 @@
 \alias{plot_Disp2}
 \title{Plot Aggregate-Level Disproportionality Measures}
 \usage{
-plot_Disp2(
-  data = NULL,
-  methods = c("DH", "SL", "H", "Imperiali"),
-  vlines = NULL
-)
+plot_Disp2(data = NULL, methods = NULL, vlines = NULL)
 }
 \arguments{
 \item{data}{A list returned by \code{Disp2}.}
 
-\item{methods}{Character vector: method labels to include in the plot
-(must match labels in the data).}
+\item{methods}{Character vector: labels of the methods to draw, as in the
+\code{method} column of \code{data$summary} (e.g. \code{"DH"}).
+\code{NULL} (default) draws every method in the data. Labels that are not
+in the data give a warning, or an error if none of them is.}
 
 \item{vlines}{Numeric vector: x-axis positions for vertical reference lines.
 Default is \code{NULL} (no vertical lines). Values refer to factor levels

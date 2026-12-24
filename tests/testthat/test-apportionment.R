@@ -1,12 +1,9 @@
 # Known-answer tests for all apportionment methods
 #
-# Reference values computed by hand or cross-checked against:
-# - Balinski & Young (2001), Fair Representation
-# - Pukelsheim (2017), Proportional Representation
-# - Wikipedia "Highest averages method" worked examples
+# Reference values are worked out by hand in the comments of each test.
+# All vote counts are invented (SIMULATED DATA).
 
 # ---- Test data ----
-# Classic 5-party example used by multiple textbook sources
 parties_5 <- c("A", "B", "C", "D", "E")
 votes_5   <- c(100000, 80000, 30000, 20000, 10000)
 
@@ -99,9 +96,9 @@ test_that("Danish method uses 1, 4, 7, 10, ... divisors", {
 })
 
 
-# ---- Hungarian modified Sainte-Laguë ----
+# ---- Modified Sainte-Laguë with first divisor 1.5 ----
 
-test_that("Hungarian MSL uses 1.5 as first divisor", {
+test_that("Method 'hsl' uses 1.5 as first divisor", {
   res <- divisorMethods(parties_5, votes_5, seats = 8, method = "hsl")
   expect_equal(sum(res$Seats), 8)
   # First divisor of 1.5 is higher than MSL's 1.4

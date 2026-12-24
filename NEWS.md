@@ -1,3 +1,119 @@
+# disprr 0.4.0
+
+This release also contains the fixes listed under 0.3.2, which was not released
+separately. Apart from the changes below, seats, votes, seat excesses and
+indexes are the same as in 0.3.2; only party names and the order of rows differ.
+
+## Changes that may affect existing scripts
+
+* **Party labels.** Simulated parties are called `P01`, `P02`, ... instead of
+  random 3-letter codes such as `NJG`. `P01` is the largest party.
+  `divisorMethods()` and `LR_Hamilton()` use the same labels, by number of
+  votes, when `parties` is not given. `if.parties.null()` returns the new
+  labels.
+* `simulate_E()$Summary` is a plain data frame. It has the same columns and
+  values as before, but prints with more digits.
+* The list returned by `sampleElectionData()` has a new last element,
+  `Party_Labels`.
+* The columns `Votes` (in `Seat_Excess`) and `VotesTotalParty` (in
+  `Apportionment`) are of type double instead of integer. The values are the
+  same whole numbers. Above about 2.1 billion votes for one party they used to
+  be `NA`.
+* `plot_Disp2()` no longer draws lines at GHI = 0.05 and 0.10, and the second
+  plot of `plot_Disp()` no longer draws one at 0.1. No source supports these
+  values as limits.
+
+## New features
+
+* `ordered = FALSE` in `sampleElectionData()`, `simulate_E()`,
+  `simulate_Disp()` and `Disp2()`: votes are not sorted within districts, so
+  the ranking of parties can differ between districts. The default,
+  `ordered = TRUE`, is the former behaviour.
+* `seat_bonus()` and `plot_seat_bonus()`: average seat share minus vote share
+  of each party, with the 10th to 90th percentile, for one to four simulations.
+* `seat_staircase()` and `plot_seat_staircase()`: seats won in one district as
+  a party's vote share moves from 0 to 1, for one or more methods.
+* `seat_bias_theory()`: theoretical seat biases for D'Hondt, Sainte-Laguë and
+  Hamilton/Hare, after Schuster, Pukelsheim, Drton & Draper (2003).
+* `citation("disprr")` gives a reference for the package.
+
+## Dependencies
+
+* Removed: `psych`, `truncdist` and `viridis`. Base R and ggplot2 now do the
+  same work. The simulated votes are identical for the same seed.
+
+
+# disprr 0.3.2 (released as part of 0.4.0)
+
+Fixes from an audit against version 0.10.15 of the disprr Shiny app. Without a
+country-level threshold, seats, vote shares, seat excesses and all indexes from
+`simulate_E()` are the same as in 0.3.1 (except for ties under Hamilton/Hare).
+
+## Changes that can alter results
+
+* **Seat bias with a country-level threshold.** `simulate_Disp()` treated
+  parties below the threshold as if they had received no votes, so the seat
+  excesses in `sb_bw`, `ese`, `ese2` and `ese_mean`, and the plots of
+  `plot_Disp()`, were wrong. They now use the votes cast. The indexes were not
+  affected. The `Votes` and `VoteShare` columns of `simulate_E()$Apportionment`
+  change in the same way.
+* **Both thresholds set.** A country-level threshold above 0 now replaces the
+  district-level one. Until now the country-level one was ignored without a
+  message.
+* **District magnitude in `Disp2()`.** With several districts the column `DM`
+  held total seats. It now holds seats per district (`TS / nd`), and a new
+  column `TS` holds total seats. The fitted decay models use `DM`, so their
+  `alpha` changes when `nd > 1`. Axis and legend labels of `plot_Disp()` and
+  `plot_Disp2()` follow the same definition.
+* **Ties under Hamilton/Hare.** Equal remainders now go to the party with more
+  votes, as in `divisorMethods()`. Until now the order of the input decided.
+
+## Plots
+
+* `plot_Disp()`: the default reference line is 0. The former default lines
+  (5/12, -1/12, -4/12) hold only for d'Hondt with three parties (Schuster et
+  al., 2003); pass them through `tse` when they apply.
+* `plot_Disp2()`: draws every method in the data by default. Until now methods
+  outside a fixed list of four were left out without a message. Labels that
+  are not in the data now give a warning or an error.
+* The deprecated `fatten` argument of ggplot2 is no longer used with
+  ggplot2 4.0.0 or later.
+
+## Error messages and input checks
+
+* Readable messages for: missing votes, no votes at all, a number of seats
+  that is not whole (2.7 was cut to 2), a threshold given as text, missing
+  distribution parameters, fewer seats than districts, and simulated districts
+  without votes.
+* A district that receives no seats (possible when seats are shared among
+  districts with Hamilton/Hare) no longer stops the simulation. Nobody is
+  elected there, and `SeatShare` is `NA`.
+* `sampleElectionData()` and `simulate_E()` need at least two parties.
+
+## Other changes
+
+* The column `SE2_i_pp` is removed from `Seat_Excess`: it was an exact copy of
+  `SE2_i`.
+* Simulation functions no longer change the user's random number stream.
+* New help page `?disprr`.
+
+## Documentation corrected
+
+* The 1.4 divisor is no longer described as "used in Scandinavian countries",
+  and the 1.5 variant no longer carries a country name.
+* Taagepera-Allik rule: each next party takes a growing fraction of the
+  remaining share, not "the same fractional bite". The help pages now also say
+  that sorting votes by size moves the simulated averages away from the rule.
+* Statements without a source removed ("realistic party systems", district
+  magnitude as "the single strongest driver").
+* Balinski & Young (2001) removed from the vignette, where it was not cited.
+
+## Testing
+
+* New tests for each fix, and first tests for `simulate_Disp()`, `Disp2()`,
+  `plot_Disp()` and `plot_Disp2()`.
+
+
 # disprr 0.3.1
 
 ## Minor improvements

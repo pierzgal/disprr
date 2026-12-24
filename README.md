@@ -12,11 +12,14 @@ disproportionality measures.
   remainder method.
 - **Election simulation** with configurable vote distributions -- independent
   counts (uniform, log-normal, exponential) or compositional Dirichlet models:
-  calibrated via the Taagepera-Allik rule (realistic party systems) or uniform
-  on the simplex (the Pukelsheim benchmark) -- plus multi-district scenarios
-  and electoral thresholds.
+  with the Taagepera-Allik rule as mean shares, or uniform on the simplex
+  (every vector of vote shares equally likely) -- plus multi-district
+  scenarios and electoral thresholds.
 - **Disproportionality analysis** including per-party seat excess measures and
   aggregate indexes (Gallagher, Loosemore-Hanby, Sainte-Lague, ENPP).
+- **Seat bias by party**: average seat bonus of each party, seats won as a
+  party's vote share changes, and the theoretical seat biases of Schuster et
+  al. (2003).
 - **Visualization** of disproportionality across district magnitudes and
   apportionment methods.
 
@@ -76,7 +79,7 @@ LR_Hamilton(
 | `"sl"`       | Sainte-Lague              | = Webster (`"wb"`)                   |
 | `"msl"`      | Modified Sainte-Lague     | First divisor 1.4                    |
 | `"danish"`   | Danish Sainte-Lague       | Divisors: 1, 4, 7, 10, ...          |
-| `"hsl"`      | Hungarian Sainte-Lague    | First divisor 1.5                    |
+| `"hsl"`      | Modified Sainte-Lague     | First divisor 1.5                    |
 | `"imperiali"`| Imperiali (divisor)       | Not the Imperiali quota              |
 | `"hh"`       | Huntington-Hill           | U.S. House apportionment             |
 | `"ad"`       | Adams                     | Smallest divisors                    |
@@ -103,13 +106,27 @@ plots <- plot_Disp2(data = result)
 plots$plot_GHI
 ```
 
+### Seat bias by party
+
+```r
+run <- function(formula) {
+  simulate_E(seed = 1, dist = "dirichlet", np = 5, nd = 1, ne = 200,
+             TS = 20, formula = formula)
+}
+plot_seat_bonus("D'Hondt" = run("dh"), "Sainte-Lague" = run("sl"))
+
+# Seats won as one party's vote share moves from 0 to 1
+plot_seat_staircase(c(48000, 31000, 21000), seats = 5,
+                    method = c("dh", "sl"))
+```
+
 ### Vote-distribution models
 
 ```r
 # Expected vote shares for a 5-party system (Taagepera-Allik rule)
 taagepera_allik(5)
 
-# Simulate with a realistic (calibrated Dirichlet) party system
+# Simulate with the Dirichlet model (Taagepera-Allik mean shares)
 result_dir <- Disp2(
   seed = 42, np = 5, ne = 100,
   dist = "dirichlet", phi = 20, votes_per_district = 100000,
@@ -135,19 +152,17 @@ devtools::test()
 ## Dependencies
 
 - **ggplot2** (>= 3.4.0) -- visualization
-- **gtools** (>= 3.5.0) -- mixed sorting
-- **psych** (>= 2.0.0) -- descriptive statistics
-- **truncdist** (>= 1.0-2) -- truncated distributions for simulation
-- **viridis** (>= 0.6.0) -- color palettes
+- **gtools** (>= 3.5.0) -- Dirichlet draws and mixed sorting
 
 ## Citation
 
-If you use this package in research, please cite:
+If you use this package in research, please cite it. `citation("disprr")` gives
+the reference for the installed version:
 
 ```
 Pierzgalski, M. (2026). disprr: Simulate Proportional Representation
 Election Results and Compute Disproportionality Measures. R package
-version 0.3.1. https://github.com/pierzgal/disprr
+version 0.4.0. https://github.com/pierzgal/disprr
 ```
 
 ## License
