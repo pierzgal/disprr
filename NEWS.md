@@ -1,3 +1,10 @@
+# disprr 0.4.1
+
+* `divisorMethods()` is about five times faster in a test with 8 parties and 17
+  seats, so simulations with many districts run faster too. Results and error
+  messages are the same as in 0.4.0.
+
+
 # disprr 0.4.0
 
 This release also contains the fixes listed under 0.3.2, which was not released

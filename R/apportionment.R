@@ -77,7 +77,11 @@ divisorMethods <- function(parties = NULL,
                                       "hh", "imperiali", "wb", "jef", "ad", "hb"),
                            threshold = 0,
                            order_name = TRUE) {
-  method <- match.arg(method)
+  ## This function runs once per district and election, so it works with plain
+  ## vectors: building data frames took most of the time before 0.4.1.
+  if (!(is.character(method) && length(method) == 1L &&
+          method %in% .divisor_codes))
+    method <- match.arg(method)
 
   ## --- Input validation ---
   .check_votes(votes)
@@ -94,46 +98,40 @@ divisorMethods <- function(parties = NULL,
     stop("'parties' and 'votes' must have the same length.")
 
   ## --- Apply threshold ---
+  np <- length(votes)
   vote_shares <- votes / sum(votes)
-  eligible <- vote_shares >= threshold
-  working_votes <- ifelse(eligible, votes, 0)
-
-  if (sum(working_votes) == 0)
-    stop("All parties are below the electoral threshold; no allocation possible.")
-
-  ## --- Build divisor vector ---
-  divisor_vec <- .build_divisors(method, seats)
+  working_votes <- unname(votes)
+  if (threshold > 0) {
+    working_votes[vote_shares < threshold] <- 0
+    if (sum(working_votes) == 0)
+      stop("All parties are below the electoral threshold; no allocation possible.")
+  }
 
   ## --- Compute quotients and allocate ---
-  quotient_mat <- outer(working_votes, divisor_vec, "/")
-  party_idx <- rep(seq_along(parties), times = seats)
-  all_quotients <- as.vector(quotient_mat)
+  ## One quotient per party and divisor: all parties for the first divisor,
+  ## then all parties for the second one, and so on.
+  tie_break <- rep.int(working_votes, seats)
+  quotients <- tie_break / rep(.build_divisors(method, seats), each = np)
 
   ## Rank quotients; ties (notably the infinite first quotients of "hh"/"ad")
   ## are broken in favour of the party with more votes.
-  tie_break <- working_votes[party_idx]
-  winners <- party_idx[
-    order(all_quotients, tie_break, decreasing = TRUE)
-  ][seq_len(seats)]
-  seat_counts <- tabulate(winners, nbins = length(parties))
+  top <- order(quotients, tie_break, decreasing = TRUE,
+               method = "radix")[seq_len(seats)]
+  seat_counts <- tabulate((top - 1L) %% np + 1L, nbins = np)
+  seat_shares <- seat_counts / seats
 
   ## --- Assemble output ---
-  total_seats <- sum(seat_counts)
-  output <- data.frame(
-    Party = parties,
-    Seats = seat_counts,
-    SeatShare = if (total_seats > 0) seat_counts / total_seats else 0,
-    Votes = votes,
-    VoteShare = vote_shares,
-    stringsAsFactors = FALSE
-  )
-
   if (order_name) {
-    output <- output[order(output$Party), ]
+    o <- order(parties)
+    parties <- parties[o]
+    seat_counts <- seat_counts[o]
+    seat_shares <- seat_shares[o]
+    votes <- votes[o]
+    vote_shares <- vote_shares[o]
   }
 
-  rownames(output) <- NULL
-  output
+  .new_df(Party = parties, Seats = seat_counts, SeatShare = seat_shares,
+          Votes = votes, VoteShare = vote_shares)
 }
 
 
@@ -252,7 +250,23 @@ LR_Hamilton <- function(parties = NULL,
 }
 
 
+# ---- Internal helper for results ----
+
+## The same data frame as data.frame(...) gives for vectors of equal length,
+## without its checks, which are slow when repeated thousands of times. Names
+## of the vector elements are dropped, as data.frame() with new row names does.
+.new_df <- function(...) {
+  x <- lapply(list(...), unname)
+  attr(x, "row.names") <- .set_row_names(length(x[[1L]]))
+  class(x) <- "data.frame"
+  x
+}
+
+
 # ---- Internal helpers for divisor construction ----
+
+.divisor_codes <- c("dh", "sl", "msl", "danish", "hsl", "hh", "imperiali",
+                    "wb", "jef", "ad", "hb")
 
 #' Build the divisor vector for a given method
 #' @keywords internal

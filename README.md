@@ -162,7 +162,7 @@ the reference for the installed version:
 ```
 Pierzgalski, M. (2026). disprr: Simulate Proportional Representation
 Election Results and Compute Disproportionality Measures. R package
-version 0.4.0. https://github.com/pierzgal/disprr
+version 0.4.1. https://github.com/pierzgal/disprr
 ```
 
 ## License
