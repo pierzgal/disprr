@@ -338,7 +338,44 @@ for all four methods, and the differences between the methods are smaller.
 Huntington-Hill behaves differently at very low magnitudes: it gives every
 party a first seat before any party gets a second one.
 
-## 6. The disproportionality indexes
+## 6. Changing the electoral rules
+
+### More or fewer districts
+
+`magnitude_curve()` keeps the total number of seats and divides it among
+different numbers of districts. Here 100 seats are elected in 1, 2, 5, 10 and
+20 districts:
+
+```{r magnitude-curve}
+by_districts <- magnitude_curve(
+  seed = 1, np = 6, ne = 40, TS = 100,
+  methods = c("dh", "sl", "ad")
+)
+plot_magnitude_curve(by_districts)
+```
+
+In this simulation all three methods have a higher average Gallagher index with
+5 seats per district than with 100 seats in a single district.
+
+### A higher or lower threshold
+
+`threshold_curve()` draws the votes once and applies different thresholds to
+them. The lower panel shows *lost votes*: votes for parties that win no seat in
+the whole country.
+
+```{r threshold-curve, fig.height = 5.5}
+by_threshold <- threshold_curve(
+  seed = 1, np = 8, nd = 5, ne = 40, TS = 100,
+  methods = c("dh", "sl", "ad")
+)
+plot_threshold_curve(by_threshold)
+```
+
+By default a party must reach the threshold in the whole country. With
+`level = "district"` it must reach it in each district separately. All votes
+count in the indexes, also those for parties below the threshold.
+
+## 7. The disproportionality indexes
 
 For party $i$ with vote share $v_i$ and seat share $s_i$, `disprr` reports
 four aggregate indexes per election.
@@ -383,6 +420,7 @@ All four are computed from full-precision vote and seat shares. They are on a
 - `?simulate_E`, `?simulate_Disp`, `?Disp2` -- the simulation engine.
 - `?plot_Disp`, `?plot_Disp2` -- the diagnostic plots.
 - `?seat_bonus`, `?seat_staircase`, `?seat_bias_theory` -- seat bias by party.
+- `?magnitude_curve`, `?threshold_curve` -- number of districts and threshold.
 - `citation("disprr")` -- how to cite the package.
 
 ## References

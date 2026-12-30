@@ -1,3 +1,18 @@
+# disprr 0.5.0
+
+## New features
+
+* `magnitude_curve()` and `plot_magnitude_curve()`: average Gallagher,
+  Loosemore-Hanby and Sainte-Laguë index when the same number of seats is
+  divided among more or fewer districts, for one or more methods.
+* `threshold_curve()` and `plot_threshold_curve()`: average indexes and lost
+  votes (votes for parties without any seat) for different electoral
+  thresholds, in the whole country or in each district.
+
+Both plots come from the disprr Shiny app. Existing functions and their results
+are unchanged.
+
+
 # disprr 0.4.1
 
 * `divisorMethods()` is about five times faster in a test with 8 parties and 17

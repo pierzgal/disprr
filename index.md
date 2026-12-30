@@ -31,6 +31,7 @@ methods and provides a full simulation-to-analysis pipeline.
 - Per-party seat excess and bias measures
 - Average seat bonus of each party, and seats won as a vote share changes
 - Theoretical seat biases (Schuster et al., 2003)
+- Average indexes for different numbers of districts and electoral thresholds
 
 ### Vote-distribution models
 

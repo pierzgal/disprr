@@ -6,5 +6,6 @@ utils::globalVariables(c(
   "Party", "Seats", "VoteShare", "distTS", "TS", "SeatShare",
   "SB1_i", "SB2_i", "ESB1", "TV",
   "DM", "GHI", "GHI_predicted", "NPP", "ENPP",
-  "Mean", "Q10", "Q90", "Method", "Ideal"
+  "Mean", "Q10", "Q90", "Method", "Ideal",
+  "Value", "Panel", ".data"
 ))

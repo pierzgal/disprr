@@ -20,6 +20,9 @@ disproportionality measures.
 - **Seat bias by party**: average seat bonus of each party, seats won as a
   party's vote share changes, and the theoretical seat biases of Schuster et
   al. (2003).
+- **Electoral rules**: average disproportionality for different numbers of
+  districts and for different electoral thresholds, with the share of votes for
+  parties without seats.
 - **Visualization** of disproportionality across district magnitudes and
   apportionment methods.
 
@@ -120,6 +123,18 @@ plot_seat_staircase(c(48000, 31000, 21000), seats = 5,
                     method = c("dh", "sl"))
 ```
 
+### Number of districts and electoral threshold
+
+```r
+# The same 200 seats in 1, 2, 5, ... districts
+curve <- magnitude_curve(seed = 1, np = 8, ne = 100, TS = 200)
+plot_magnitude_curve(curve)
+
+# Thresholds from 0% to 10% in the whole country
+curve <- threshold_curve(seed = 1, np = 8, nd = 10, ne = 100, TS = 200)
+plot_threshold_curve(curve)
+```
+
 ### Vote-distribution models
 
 ```r
@@ -162,7 +177,7 @@ the reference for the installed version:
 ```
 Pierzgalski, M. (2026). disprr: Simulate Proportional Representation
 Election Results and Compute Disproportionality Measures. R package
-version 0.4.1. https://github.com/pierzgal/disprr
+version 0.5.0. https://github.com/pierzgal/disprr
 ```
 
 ## License
